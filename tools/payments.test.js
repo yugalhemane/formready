@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { newEntitlement, readAccess, validHexHmac } from '../api/payments/_shared.js';
+import { newEntitlement, paymentsReady, readAccess, validHexHmac } from '../api/payments/_shared.js';
 import verifyHandler from '../api/payments/verify.js';
 import orderHandler from '../api/payments/order.js';
 
@@ -10,6 +10,23 @@ process.env.RAZORPAY_KEY_SECRET = 'razorpay-secret-for-tests';
 process.env.PACK_TOKEN_SECRET = 'long-test-token-secret';
 const response = () => ({ statusCode: 200, headers: {}, status(n) { this.statusCode = n; return this; }, setHeader(k, v) { this.headers[k] = v; }, json(value) { this.data = value; return this; } });
 const signature = (orderId, paymentId) => createHmac('sha256', process.env.RAZORPAY_KEY_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
+
+test('production checkout readiness rejects test keys and accepts live keys only', () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  process.env.NODE_ENV = 'production';
+  assert.equal(paymentsReady(), false);
+  process.env.RAZORPAY_KEY_ID = 'rzp_live_demo';
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'webhook-secret-for-tests';
+  assert.equal(paymentsReady(), true);
+  delete process.env.RAZORPAY_WEBHOOK_SECRET;
+  assert.equal(paymentsReady(), false);
+  if (previousWebhookSecret === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
+  else process.env.RAZORPAY_WEBHOOK_SECRET = previousWebhookSecret;
+  if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = previousNodeEnv;
+  process.env.RAZORPAY_KEY_ID = 'rzp_test_demo';
+});
 
 test('signed access tokens accept authentic, unexpired entitlements and reject edits', () => {
   const entitlement = newEntitlement('examPack', 'pay_demo123', Date.now() / 1000);

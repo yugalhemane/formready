@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 
 const origin = 'http://127.0.0.1:5196';
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5196', '--strictPort'], {
-  stdio: 'ignore', env: { ...process.env, VITE_SUPABASE_URL: 'https://formready-test.supabase.co', VITE_SUPABASE_ANON_KEY: 'test-publishable', VITE_RAZORPAY_KEY_ID: 'rzp_test_account' },
+  stdio: 'ignore', env: { ...process.env, VITE_SUPABASE_URL: 'https://formready-test.supabase.co', VITE_SUPABASE_ANON_KEY: 'test-publishable' },
 });
 let browser;
 try {
@@ -31,6 +31,7 @@ try {
   },{accessToken});
   await signedIn.route('https://formready-test.supabase.co/rest/v1/**',r=>r.fulfill({status:200,contentType:'application/json',body:'[]'}));
   let paid=false, orderAuth, verifyAuth, verified=false;
+  await signedIn.route('**/api/payments/status',r=>r.fulfill({status:200,contentType:'application/json',body:'{"ready":true}'}));
   await signedIn.route('**/api/payments/access',r=>paid?r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({plan:'examPack',expiresAt:Date.now()+86400000})}):r.fulfill({status:401,contentType:'application/json',body:'{"error":"access_invalid_or_expired"}'}));
   await signedIn.route('**/api/payments/order',async r=>{orderAuth=r.request().headers().authorization;await r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({keyId:'rzp_test_account',orderId:'order_account123',amount:4900,currency:'INR',name:'FormReady',description:'Exam Pack'})})});
   await signedIn.route('**/api/payments/verify',async r=>{verified=true;verifyAuth=r.request().headers().authorization;paid=true;await r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({plan:'examPack',expiresAt:Date.now()+86400000})})});

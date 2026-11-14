@@ -8,11 +8,17 @@ const catalog = {
 export function productFor(id) { return catalog[id] || null; }
 export function configured() { return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && process.env.PACK_TOKEN_SECRET); }
 export function tokenConfigured() { return Boolean(process.env.PACK_TOKEN_SECRET); }
+export function paymentsReady() {
+  const accountMode = Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY));
+  const production = process.env.NODE_ENV === 'production';
+  const allowedKey = !production || process.env.RAZORPAY_KEY_ID?.startsWith('rzp_live_');
+  const webhookReady = !production || Boolean(process.env.RAZORPAY_WEBHOOK_SECRET);
+  return Boolean(allowedKey && webhookReady && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && (accountMode || process.env.PACK_TOKEN_SECRET));
+}
 export function reply(res, status, data) { res.setHeader('Cache-Control', 'no-store, private'); return res.status(status).json(data); }
 export function method(req, res) { if (req.method === 'POST') return true; res.setHeader('Allow', 'POST'); reply(res, 405, { error: 'method_not_allowed' }); return false; }
 export function requiredSecrets(res) {
-  const accountMode = Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY));
-  if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && (accountMode || process.env.PACK_TOKEN_SECRET)) return true;
+  if (paymentsReady()) return true;
   reply(res, 503, { error: 'payments_not_configured' }); return false;
 }
 export function razorpayAuth() { return `Basic ${Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString('base64')}`; }

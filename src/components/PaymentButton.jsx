@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { track } from '../lib/analytics';
 import { config } from '../config';
 import UpiPayment from './UpiPayment';
@@ -24,7 +24,15 @@ function loadCheckout() {
 export default function PaymentButton({ plan, t, setUnlock, onSuccess, session, user, className = 'primary btn btn-warning' }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const enabled = Boolean(import.meta.env.VITE_RAZORPAY_KEY_ID) && (!accountsEnabled || Boolean(user && session?.access_token));
+  const [checkoutReady, setCheckoutReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/payments/status').then(response => response.ok ? response.json() : null)
+      .then(data => { if (active) setCheckoutReady(data?.ready === true); })
+      .catch(() => { if (active) setCheckoutReady(false); });
+    return () => { active = false; };
+  }, []);
+  const enabled = checkoutReady && (!accountsEnabled || Boolean(user && session?.access_token));
   async function purchase() {
     if (!enabled || busy) return;
     setBusy(true); setMessage('');

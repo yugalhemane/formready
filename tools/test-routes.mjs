@@ -1,14 +1,20 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { presets } from '../src/data/presets.js';
+import vercel from '../vercel.json' with { type: 'json' };
+import site from '../site.config.json' with { type: 'json' };
 
 const origin = 'http://127.0.0.1:5197';
+if (vercel.rewrites?.length !== 1 || vercel.rewrites[0].source !== '/(.*)' || vercel.rewrites[0].destination !== '/index.html') throw new Error('Vercel SPA catch-all rewrite is missing');
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5197', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || 'https://formready-route-test.supabase.co', VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'route-test-anon-key' } });
 let browser;
 try {
   let ready = false;
   for (let n = 0; n < 40; n++) { try { if ((await fetch(origin)).ok) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 250)); }
   if (!ready) throw new Error('Vite server did not start');
+  const html = await (await fetch(origin)).text();
+  const head = html.split('</head>')[0];
+  if (!head.includes(`adsbygoogle.js?client=${site.adsensePublisherId}`) || !head.includes(`content="${site.adsensePublisherId}"`)) throw new Error('AdSense script or verification meta is missing from the HTML head');
   browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
   const routes = ['/', '/exam-pack', '/pricing', '/account', '/admin', '/about', '/contact', '/privacy-policy', '/terms', '/disclaimer', '/tool/custom', '/tool/pdf', ...presets.map(p => `/tool/${p.id}`)];
   const failures = [], errors = [];
@@ -58,10 +64,14 @@ try {
         });
         if (icons.favicon[0] !== 64 || icons.apple[0] !== 180 || icons.brandLogo < 1) failures.push({ theme, width, route, icons });
       }
-      if (route === '/' || route === '/tool/ibps' || route === '/pricing') await page.screenshot({ path: `test-shots/${theme}-${route === '/' ? 'home' : route === '/pricing' ? 'pricing' : 'tool'}-${width}.png`, fullPage: true });
+      if (route === '/' || route === '/tool/ibps' || route === '/pricing') await page.screenshot({ path: `test-shots/regression-${theme}-${route === '/' ? 'home' : route === '/pricing' ? 'pricing' : 'tool'}-${width}.png`, fullPage: true });
     }
     await page.close();
   }
+  const fallbackPage = await browser.newPage();
+  const fallbackResponse = await fallbackPage.goto(`${origin}/new-unlisted-route-smoke-test`);
+  if (!fallbackResponse?.ok() || !(await fallbackPage.locator('#root').count())) failures.push({ route: '/new-unlisted-route-smoke-test', fallbackStatus: fallbackResponse?.status() });
+  await fallbackPage.close();
   if (errors.length || failures.length) throw new Error(JSON.stringify({ errors, failures }, null, 2));
   console.log(JSON.stringify({ routeCount: routes.length, themes: ['light', 'dark'], widths: [360, 768, 1440], directLoad: 'PASS', h1AndSeo: 'PASS', initialThemeNoFlash: 'PASS', accountFooterBottom: 'PASS', allVisibleButtonContrast: '>=4.5:1', signedOutPurchaseRedirect: 'PASS', horizontalOverflow: 'none', pageErrors: errors }, null, 2));
 } finally { await browser?.close(); server.kill(); }

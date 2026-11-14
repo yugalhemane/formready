@@ -69,3 +69,11 @@ body{min-height:100vh;color:var(--fr-text)}
 /* Reserve room for the fixed privacy choice banner so it never covers page controls. */
 body:has(.consent){padding-bottom:88px}
 @media(max-width:600px){body:has(.consent){padding-bottom:128px}}
+
+.official-source{margin:20px 0 32px;padding:18px 20px;border:1px solid var(--bs-border-color);background:var(--bs-body-bg);color:var(--bs-body-color);display:grid;gap:8px}
+.official-source>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.official-source>div span{font-size:.82rem;color:var(--bs-secondary-color)}
+.official-source p{margin:0;color:var(--bs-secondary-color);line-height:1.6}
+.official-source a{width:fit-content;color:var(--bs-link-color);font-weight:600;text-underline-offset:3px}
+:root[data-theme=dark] .official-source{background:#1f2937;border-color:#374151;color:#f1f5f9}
+:root[data-theme=dark] .official-source>div span,:root[data-theme=dark] .official-source p{color:#cbd5e1}

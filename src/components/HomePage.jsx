@@ -28,6 +28,14 @@ export default function HomePage({ t }) {
       </aside>
     </section>
 
+    <section className="home-method card" aria-labelledby="home-method-title">
+      <div className="home-method-heading"><span className="eyebrow">{t.homeMethodEyebrow}</span><h2 id="home-method-title">{t.homeMethodTitle}</h2><p>{t.homeMethodIntro}</p></div>
+      <div className="row row-cols-1 row-cols-md-3 g-3">
+        {[['01',t.homeMethodStep1Title,t.homeMethodStep1Body],['02',t.homeMethodStep2Title,t.homeMethodStep2Body],['03',t.homeMethodStep3Title,t.homeMethodStep3Body]].map(([number,title,body])=><div className="col" key={number}><div className="home-method-step"><span>{number}</span><h3>{title}</h3><p>{body}</p></div></div>)}
+      </div>
+      <p className="home-method-note"><ShieldCheck size={17}/>{t.homeMethodLimit}</p>
+    </section>
+
     <div className="home-columns row g-4">
       <div className="home-main col-lg-9">
         <div id="exam-list" className="section-head home-section-head">

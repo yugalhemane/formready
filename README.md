@@ -16,14 +16,14 @@ For the payment endpoints, install/log in to the Vercel CLI and run `vercel dev`
 
 Deploy as a Vite static site on Vercel with build command `npm run build` and output directory `dist`. The app is configured for `https://formready-xi.vercel.app` in `site.config.json`.
 
-Create and activate a Razorpay merchant account. Start with Razorpay Test Mode keys and set these Vercel environment variables for Preview:
+Create and activate a Razorpay merchant account. Set the following Vercel environment variables for Preview using Test Mode credentials, then use Live Mode credentials for Production after Razorpay approves the account:
 
-- `VITE_RAZORPAY_KEY_ID`: public Checkout key ID (the `rzp_test_...` or `rzp_live_...` value).
-- `RAZORPAY_KEY_ID`: same key ID, used by the server function.
+- `RAZORPAY_KEY_ID`: server-side key ID. The order endpoint returns it to Checkout when creating an order; it is not embedded in the client build.
 - `RAZORPAY_KEY_SECRET`: server-only key secret. Never prefix it with `VITE_`.
+- `RAZORPAY_WEBHOOK_SECRET`: server-only secret matching the Razorpay webhook configured for `payment.captured` and `order.paid`.
 - `PACK_TOKEN_SECRET`: a new, long random server-only value used to sign access tokens.
 
-After successful test transactions, switch to approved Live Mode keys and set them for Production. Redeploy after changing environment variables. Enable the payment methods you want in the Razorpay account. Never commit `.env.local` or server secrets.
+Production checkout stays unavailable unless `RAZORPAY_KEY_ID` uses the `rzp_live_` prefix and the webhook secret is set. Redeploy after changing environment variables. Enable the payment methods you want in the Razorpay account. Never commit `.env.local` or server secrets.
 
 Exam Pack is a ₹49 purchase for 24 hours. Season Pass is a ₹99 purchase for 60 days. With account mode enabled, captured payments create a database entitlement linked to the signed-in account. Without Supabase configured, the legacy signed-token flow works in the purchasing browser only. The Shop Plan remains unavailable until its multi-user features and billing are completed.
 
@@ -33,7 +33,7 @@ UPI QR payments are manual. Confirm funds in your UPI merchant/bank app before g
 
 The single-file image tools are intentionally free and run entirely on the visitor's device. Refreshing, clearing browser storage, or using a private window cannot be reliably blocked by a static client-only site. Local storage counters are only a speed bump and are not payment security. Repeated one-file use does not consume FormReady server compute, so keep that path free and sell the convenience of multi-file processing, verified checklists, and ZIP download. If strict per-user quotas become necessary, add accounts and a server-side quota store; avoid sending private application files to a server unless the product and privacy promise are deliberately changed. Razorpay access is checked server-side. In account mode, entitlements are database-backed and tied to the account; legacy codes remain shareable until their expiry.
 
-Update the domain, WhatsApp number, prices, and AdSense publisher ID in `site.config.json`. Copy `.env.example` to `.env.local` for local environment-variable names. Set optional GA4, AdSense, and ad-unit IDs in Vercel only if you intend to enable them. Consent still gates analytics and ads.
+Update the domain, WhatsApp number, prices, and AdSense publisher ID in `site.config.json`. The build adds the configured AdSense verification meta and loader script to the HTML `<head>`. Ad placements use the six `VITE_AD_SLOT_*` IDs in `.env.example`; accepted consent allows personalized targeting, while pending or declined consent requests non-personalized ads. `VITE_GA_ID` loads only after consent is accepted. Copy `.env.example` to `.env.local` for local environment-variable names. Never put payment secrets in a `VITE_` variable.
 
 ## Checks
 
