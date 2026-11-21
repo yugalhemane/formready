@@ -123,8 +123,8 @@ test('owner pass grant and revoke use atomic audited database functions', async 
     if(u.includes('/rest/v1/rpc/')){const payload=JSON.parse(options.body);calls.push({url:u,payload});return new Response(JSON.stringify(u.includes('admin_grant')?{id:'e3b1d364-8e95-4b1c-9974-027c94c85082',plan:payload.p_plan,expires_at:new Date(Date.now()+86400000).toISOString()}:{revoked:true}));}
     throw new Error(`unexpected fetch ${url}`);
   };
-  const grant=response(); await adminEntitlementsHandler({method:'POST',headers:authHeader,body:{email:'buyer@example.com',plan:'examPack',reason:'UPI transfer checked'}},grant);
-  assert.equal(grant.statusCode,200); assert.equal(calls[0].payload.p_actor,uid); assert.equal(calls[0].payload.p_reason,'UPI transfer checked');
+  const grant=response(); await adminEntitlementsHandler({method:'POST',headers:authHeader,body:{email:'buyer@example.com',plan:'examPack',reason:'support payment verified'}},grant);
+  assert.equal(grant.statusCode,200); assert.equal(calls[0].payload.p_actor,uid); assert.equal(calls[0].payload.p_reason,'support payment verified');
   const revoke=response(); await adminEntitlementsHandler({method:'DELETE',headers:authHeader,body:{id:'e3b1d364-8e95-4b1c-9974-027c94c85082',reason:'Refunded'}},revoke);
   assert.equal(revoke.statusCode,200); assert.equal(revoke.data.revoked,true); assert.equal(calls[1].payload.p_entitlement,'e3b1d364-8e95-4b1c-9974-027c94c85082');
 });
@@ -145,11 +145,11 @@ test('owner audit endpoint returns recent administrative actions and blocks non-
   process.env.ADMIN_USER_IDS=uid;
   globalThis.fetch=async url=>{
     const u=String(url); if(u.endsWith('/auth/v1/user'))return new Response(JSON.stringify({id:uid,email:'owner@example.com'}));
-    if(u.includes('/rest/v1/admin_audit?'))return new Response(JSON.stringify([{action:'grant',reason:'UPI verified'}]));
+    if(u.includes('/rest/v1/admin_audit?'))return new Response(JSON.stringify([{action:'grant',reason:'support payment verified'}]));
     throw new Error(`unexpected fetch ${url}`);
   };
   const allowed=response(); await adminAuditHandler({method:'GET',headers:authHeader},allowed);
-  assert.equal(allowed.statusCode,200); assert.equal(allowed.data.events[0].reason,'UPI verified');
+  assert.equal(allowed.statusCode,200); assert.equal(allowed.data.events[0].reason,'support payment verified');
   globalThis.fetch=async()=>new Response(JSON.stringify({id:'00000000-0000-4000-8000-000000000000',email:'buyer@example.com'}));
   const denied=response(); await adminAuditHandler({method:'GET',headers:authHeader},denied);
   assert.equal(denied.statusCode,403); assert.equal(denied.data.error,'admin_required');

@@ -27,7 +27,7 @@ Production checkout stays unavailable unless `RAZORPAY_KEY_ID` uses the `rzp_liv
 
 Exam Pack is a ₹49 purchase for 24 hours. Season Pass is a ₹99 purchase for 60 days. With account mode enabled, captured payments create a database entitlement linked to the signed-in account. Without Supabase configured, the legacy signed-token flow works in the purchasing browser only. The Shop Plan remains unavailable until its multi-user features and billing are completed.
 
-UPI QR payments are manual. Confirm funds in your UPI merchant/bank app before granting access. In account mode, the buyer must create an account with the same email they provide with the transfer; use `/admin` to grant a pass after verification. In legacy mode, an owner may issue a time-limited code. Never put `PACK_TOKEN_SECRET` in a `VITE_` variable or send it to a buyer.
+Manual UPI collection has been removed. Paid access is available only through the configured Razorpay checkout and activates after server-side payment verification. Keep its credentials in server-only Vercel environment variables; never put `PACK_TOKEN_SECRET` in a `VITE_` variable or send it to a buyer.
 
 ## Free use and abuse limits
 
@@ -56,6 +56,6 @@ The account flow is opt-in until the owner configures Supabase. When configured,
 4. Sign in once with the owner email, find that user's UUID in Supabase Auth, and set it in server-only `ADMIN_USER_IDS` (comma-separated for multiple owners). Do not use user-editable profile metadata as an admin role.
 5. Set the same public Supabase URL/key in Preview and Production and redeploy. Test with Razorpay Test Mode before switching to Live Mode.
 
-`/account` provides email sign-in, current access, and payment history. `/admin` is protected by `ADMIN_USER_IDS` and can search users, grant a manually verified UPI pass, or revoke a pass; each owner action records a reason and audit entry. UPI payments still require the owner to confirm funds in the UPI/bank app. The webhook and browser callback both finalize payments idempotently, so a browser closing after payment does not lose a captured purchase. Supabase Postgres and Auth are required before account-bound checkout is active. The legacy signed-token flow remains only for deployments that have not requested account mode; once `SUPABASE_URL` is configured, API calls do not fall back to browser tokens.
+`/account` provides email sign-in, current access, and payment history. `/admin` is protected by `ADMIN_USER_IDS` and can search users, grant or revoke support access, and record a reason and audit entry. The webhook and browser callback both finalize payments idempotently, so a browser closing after payment does not lose a captured purchase. Supabase Postgres and Auth are required before account-bound checkout is active. The legacy signed-token flow remains only for deployments that have not requested account mode; once `SUPABASE_URL` is configured, API calls do not fall back to browser tokens.
 
 Vercel Functions scale with traffic within the configured project plan and platform limits. The file work stays client-side, so simultaneous users do not send image/PDF compute to a FormReady server. Monitor Vercel function errors and Supabase database/auth usage as traffic grows; configure database backups/retention in Supabase for the selected plan.

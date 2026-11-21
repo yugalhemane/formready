@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import { track } from '../lib/analytics';
-import { config } from '../config';
-import UpiPayment from './UpiPayment';
 import { Link } from 'react-router-dom';
 import { accountsEnabled } from '../lib/supabase';
 import { setAccountAccessHint } from '../lib/accessHint';
@@ -84,6 +82,5 @@ export default function PaymentButton({ plan, t, setUnlock, onSuccess, session, 
       {busy ? t.paymentWorking : enabled ? t.payNow : t.paymentNotConfigured}
     </button>}
     {message && <p role="status" className="payment-message">{message}</p>}
-    <UpiPayment price={config.prices[plan]} plan={plan} t={t} user={user} />
   </div>;
 }
