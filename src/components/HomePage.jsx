@@ -43,7 +43,7 @@ export default function HomePage({ t }) {
       <div className="home-main col-lg-9">
         <div id="exam-list" className="section-head home-section-head">
           <div><span className="eyebrow">{t.homeToolsEyebrow}</span><h2>{t.chooseExam}</h2><p>{t.notice}</p></div>
-          <Link className="text-link" to="/tool/custom">{t.custom}<ArrowRight size={15} /></Link>
+          <div className="d-flex flex-wrap gap-3"><Link className="text-link" to="/tools">{t.tools}<ArrowRight size={15} /></Link><Link className="text-link" to="/tool/custom">{t.custom}<ArrowRight size={15} /></Link></div>
         </div>
         <label className="exam-search input-group" htmlFor="exam-search-input"><span className="input-group-text"><Search size={17}/></span><input id="exam-search-input" name="examSearch" className="form-control" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder={t.searchExam} autoComplete="off"/><span className="visually-hidden">{t.searchExam}</span></label>
         <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">

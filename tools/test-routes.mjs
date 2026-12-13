@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { presets } from '../src/data/presets.js';
+import { toolCategories, tools } from '../src/data/tools.js';
 import vercel from '../vercel.json' with { type: 'json' };
 import site from '../site.config.json' with { type: 'json' };
 
@@ -16,7 +17,7 @@ try {
   const head = html.split('</head>')[0];
   if (!head.includes(`adsbygoogle.js?client=${site.adsensePublisherId}`) || !head.includes(`content="${site.adsensePublisherId}"`)) throw new Error('AdSense script or verification meta is missing from the HTML head');
   browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
-  const routes = ['/', '/exam-pack', '/pricing', '/account', '/admin', '/about', '/contact', '/privacy-policy', '/terms', '/disclaimer', '/tool/custom', '/tool/pdf', ...presets.map(p => `/tool/${p.id}`)];
+  const routes = ['/', '/exam-pack', '/pricing', '/account', '/admin', '/about', '/contact', '/privacy-policy', '/terms', '/disclaimer', '/tool/custom', '/tool/pdf', ...presets.map(p => `/tool/${p.id}`), '/tools', ...toolCategories.map(category => `/tools/category/${category.id}`), ...tools.filter(tool => tool.path.startsWith('/tools/')).map(tool => tool.path)];
   const failures = [], errors = [];
   for (const theme of ['light', 'dark']) for (const width of [360, 768, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });

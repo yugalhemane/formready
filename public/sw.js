@@ -1,4 +1,4 @@
-const CACHE_NAME = 'formready-v3';
+const CACHE_NAME = 'formready-v4';
 const SHELL_URLS = ['/', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {
