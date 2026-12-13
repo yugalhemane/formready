@@ -3,19 +3,21 @@ import { AudioLines, Download, Pause, Play, Scissors, Trash2, Upload } from 'luc
 import { Link } from 'react-router-dom';
 
 function audioContext() { const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) throw new Error('Web Audio is not supported in this browser.'); return new Ctx(); }
-function wavBlob(buffer, { volume = 1, fadeIn = 0, fadeOut = 0 } = {}) {
-  const channels = Math.min(buffer.numberOfChannels, 2), frames = buffer.length;
-  const bytes = new ArrayBuffer(44 + frames * channels * 2), view = new DataView(bytes);
+function wavBlob(buffer, { volume = 1, fadeIn = 0, fadeOut = 0, speed = 1 } = {}) {
+  const channels = Math.min(buffer.numberOfChannels, 2), frames = buffer.length, rate = Math.max(.5, Math.min(2, speed));
+  const outputFrames = Math.max(1, Math.round(frames / rate));
+  const bytes = new ArrayBuffer(44 + outputFrames * channels * 2), view = new DataView(bytes);
   const write = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
-  write(0, 'RIFF'); view.setUint32(4, 36 + frames * channels * 2, true); write(8, 'WAVE'); write(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, channels, true); view.setUint32(24, buffer.sampleRate, true); view.setUint32(28, buffer.sampleRate * channels * 2, true); view.setUint16(32, channels * 2, true); view.setUint16(34, 16, true); write(36, 'data'); view.setUint32(40, frames * channels * 2, true);
+  write(0, 'RIFF'); view.setUint32(4, 36 + outputFrames * channels * 2, true); write(8, 'WAVE'); write(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, channels, true); view.setUint32(24, buffer.sampleRate, true); view.setUint32(28, buffer.sampleRate * channels * 2, true); view.setUint16(32, channels * 2, true); view.setUint16(34, 16, true); write(36, 'data'); view.setUint32(40, outputFrames * channels * 2, true);
   const input = Array.from({ length: channels }, (_, c) => buffer.getChannelData(c));
   const fadeInFrames = Math.max(0, Math.floor(fadeIn * buffer.sampleRate)), fadeOutFrames = Math.max(0, Math.floor(fadeOut * buffer.sampleRate));
   let offset = 44;
-  for (let i = 0; i < frames; i++) {
+  for (let i = 0; i < outputFrames; i++) {
     let envelope = 1;
     if (fadeInFrames && i < fadeInFrames) envelope = Math.min(envelope, i / fadeInFrames);
-    if (fadeOutFrames && i >= frames - fadeOutFrames) envelope = Math.min(envelope, (frames - i) / fadeOutFrames);
-    for (let c = 0; c < channels; c++) { const sample = Math.max(-1, Math.min(1, input[c][i] * volume * envelope)); view.setInt16(offset, sample < 0 ? sample * 32768 : sample * 32767, true); offset += 2; }
+    if (fadeOutFrames && i >= outputFrames - fadeOutFrames) envelope = Math.min(envelope, (outputFrames - i) / fadeOutFrames);
+    const sourceFrame = Math.min(frames - 1, Math.floor(i * rate));
+    for (let c = 0; c < channels; c++) { const sample = Math.max(-1, Math.min(1, input[c][sourceFrame] * volume * envelope)); view.setInt16(offset, sample < 0 ? sample * 32768 : sample * 32767, true); offset += 2; }
   }
   return new Blob([bytes], { type: 'audio/wav' });
 }
@@ -71,8 +73,8 @@ export default function AudioEditor({ lang = 'en' }) {
     catch { setError('Audio preview is unavailable in this browser.'); }
   }
   function downloadBuffer(buffer, filename, options = {}) { const blob = wavBlob(buffer, options); const url = URL.createObjectURL(blob); setResult({ url, filename, size: blob.size }); }
-  function downloadSelection(name = 'audio-trimmed.wav') { if (!selected) return; const ctx = contextRef.current || (contextRef.current = audioContext()); downloadBuffer(sliceBuffer(ctx, selected.buffer, start, end), name, { volume, fadeIn, fadeOut }); }
-  function splitSelection() { if (!selected || end - start < .2) return; const ctx = contextRef.current || (contextRef.current = audioContext()); const middle = (start + end) / 2; downloadBuffer(sliceBuffer(ctx, selected.buffer, start, middle), 'audio-part-1.wav'); setTimeout(() => { const second = sliceBuffer(ctx, selected.buffer, middle, end); const blob = wavBlob(second, { volume }); const url = URL.createObjectURL(blob); setResult((previous) => ({ ...previous, second: { url, filename: 'audio-part-2.wav', size: blob.size } })); }, 0); }
+  function downloadSelection(name = 'audio-trimmed.wav') { if (!selected) return; const ctx = contextRef.current || (contextRef.current = audioContext()); downloadBuffer(sliceBuffer(ctx, selected.buffer, start, end), name, { volume, fadeIn, fadeOut, speed }); }
+  function splitSelection() { if (!selected || end - start < .2) return; const ctx = contextRef.current || (contextRef.current = audioContext()); const middle = (start + end) / 2; downloadBuffer(sliceBuffer(ctx, selected.buffer, start, middle), 'audio-part-1.wav', { volume, speed }); setTimeout(() => { const second = sliceBuffer(ctx, selected.buffer, middle, end); const blob = wavBlob(second, { volume, speed }); const url = URL.createObjectURL(blob); setResult((previous) => ({ ...previous, second: { url, filename: 'audio-part-2.wav', size: blob.size } })); }, 0); }
   async function mergeFiles() { if (items.length < 2) return; setError(''); setBusy(true); try { const ctx = contextRef.current || (contextRef.current = audioContext()); const buffers = items.map((item) => item.buffer); const sampleRate = buffers[0].sampleRate; const length = buffers.reduce((total, buffer) => total + Math.round(buffer.duration * sampleRate), 0); const channels = Math.min(2, Math.max(...buffers.map((buffer) => buffer.numberOfChannels))); const merged = ctx.createBuffer(channels, length, sampleRate); let offset = 0; for (const buffer of buffers) { const frames = Math.round(buffer.duration * merged.sampleRate); for (let c = 0; c < channels; c++) { const source = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)); const target = merged.getChannelData(c); for (let i = 0; i < frames; i++) target[offset + i] = source[Math.min(source.length - 1, Math.floor(i * buffer.sampleRate / merged.sampleRate))]; } offset += frames; } downloadBuffer(merged, 'audio-merged.wav', { volume }); } catch { setError('The selected audio could not be combined.'); } finally { setBusy(false); } }
   function removeFile(index) { stopPlayback(); const next = items.filter((_, i) => i !== index); setItems(next); if (!next.length) { setActive(0); setStart(0); setEnd(0); setCurrentTime(0); setResult(null); } else select(Math.min(active, next.length - 1)); }
 

@@ -35,7 +35,20 @@ try {
   const merged = await page.locator('.document-result a').evaluate(async link => {const b=new Uint8Array(await(await fetch(link.href)).arrayBuffer());let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s)});
   const mergedPages = (await PDFDocument.load(Buffer.from(merged,'base64'))).getPageCount();
   if (mergedPages !== 4) throw new Error(`PDF merge expected 4 pages, got ${mergedPages}`);
+  await page.getByRole('tab', { name: 'Split pages' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'merged.pdf', mimeType: 'application/pdf', buffer: Buffer.from(merged, 'base64') });
+  await page.locator('.form-grid input').nth(0).fill('2'); await page.locator('.form-grid input').nth(1).fill('3');
+  await page.getByRole('button', { name: 'Save page range' }).click();
+  const split = await page.locator('.document-result a').evaluate(async link => { const bytes=new Uint8Array(await(await fetch(link.href)).arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary); });
+  const splitPages = (await PDFDocument.load(Buffer.from(split, 'base64'))).getPageCount();
+  if (splitPages !== 2) throw new Error(`PDF split expected 2 pages, got ${splitPages}`);
+  await page.getByRole('tab', { name: 'Rotate pages' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'split.pdf', mimeType: 'application/pdf', buffer: Buffer.from(split, 'base64') });
+  await page.getByRole('button', { name: 'Rotate PDF' }).click();
+  const rotated = await page.locator('.document-result a').evaluate(async link => { const bytes=new Uint8Array(await(await fetch(link.href)).arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary); });
+  const rotatedPdf = await PDFDocument.load(Buffer.from(rotated, 'base64'));
+  if (rotatedPdf.getPageCount() !== 2 || rotatedPdf.getPages()[0].getRotation().angle !== 90) throw new Error('PDF rotation did not preserve pages and set 90° rotation');
   await page.screenshot({ path: 'test-shots/document-workspace-1440.jpg', fullPage: true, type: 'jpeg', quality: 65 });
   if (errors.length) throw new Error(`Browser errors: ${errors.join('; ')}`);
-  console.log(JSON.stringify({ imagesToPdf: { inputImages: 2, outputPages: imagePages, outputKB: +(Buffer.from(imagePdf,'base64').length / 1024).toFixed(1) }, merge: { inputPdfs: 2, outputPages: mergedPages, outputKB: +(Buffer.from(merged,'base64').length / 1024).toFixed(1) }, errors }, null, 2));
+  console.log(JSON.stringify({ imagesToPdf: { inputImages: 2, outputPages: imagePages, outputKB: +(Buffer.from(imagePdf,'base64').length / 1024).toFixed(1) }, merge: { inputPdfs: 2, outputPages: mergedPages, outputKB: +(Buffer.from(merged,'base64').length / 1024).toFixed(1) }, split: { outputPages: splitPages }, rotate: { outputPages: rotatedPdf.getPageCount(), angle: rotatedPdf.getPages()[0].getRotation().angle }, errors }, null, 2));
 } finally { await browser?.close(); server.kill(); }

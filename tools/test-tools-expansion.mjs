@@ -71,6 +71,36 @@ try {
   if (!(await resultText()).includes('two')) throw new Error('Regex tester failed');
   await openTool('hash-generator'); await inputText('#utility-input', 'abc'); await page.getByRole('button', { name: 'Run' }).click();
   if ((await resultText()) !== 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad') throw new Error('SHA-256 generator returned an incorrect digest');
+  await openTool('password-generator'); await page.getByRole('button', { name: 'Run' }).click();
+  if ((await resultText()).length !== 20) throw new Error('Password generator returned the wrong default length');
+  await openTool('lorem-ipsum'); await page.getByRole('button', { name: 'Run' }).click();
+  if ((await resultText()).split(/\s+/).length !== 80) throw new Error('Lorem ipsum generator returned the wrong word count');
+
+  await page.goto(`${origin}/tools/image-studio`);
+  await page.locator('input[type="file"]').setInputFiles('test-assets/signature.jpg');
+  await page.getByRole('button', { name: 'Create image' }).click();
+  const imageOutput = page.locator('.media-export-result a'); await imageOutput.waitFor();
+  const imageInfo = await imageOutput.evaluate(async link => { const blob = await (await fetch(link.href)).blob(); const bitmap = await createImageBitmap(blob); const result={ type:blob.type, size:blob.size, width:bitmap.width, height:bitmap.height }; bitmap.close(); return result; });
+  if (imageInfo.width !== 1200 || imageInfo.height !== 500 || imageInfo.type !== 'image/jpeg' || !imageInfo.size) throw new Error(`Image studio export failed: ${JSON.stringify(imageInfo)}`);
+
+  await page.goto(`${origin}/tools/video-trimmer`);
+  const videoBytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas'); canvas.width=160; canvas.height=90; const ctx=canvas.getContext('2d');
+    const stream=canvas.captureStream(10), recorder=new MediaRecorder(stream,{mimeType:'video/webm'}), chunks=[];
+    recorder.ondataavailable=e=>e.data.size&&chunks.push(e.data); const done=new Promise(resolve=>recorder.onstop=resolve); recorder.start();
+    let frame=0; const draw=()=>{ctx.fillStyle=frame++%2?'#f59e0b':'#2563eb';ctx.fillRect(0,0,160,90); if(frame<20)setTimeout(draw,100);else setTimeout(()=>recorder.stop(),150)}; draw(); await done; stream.getTracks().forEach(track=>track.stop());
+    const bytes=new Uint8Array(await new Blob(chunks,{type:'video/webm'}).arrayBuffer()); let binary=''; for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000)); return btoa(binary);
+  });
+  await page.locator('input[type="file"]').setInputFiles({name:'sample.webm',mimeType:'video/webm',buffer:Buffer.from(videoBytes,'base64')});
+  await page.locator('video').waitFor();
+  await page.waitForFunction(() => Number(document.querySelector('video')?.duration) > 0);
+  await page.locator('.video-meta').waitFor();
+  const clipEnd = Math.min(1, await page.locator('video').evaluate(video => video.duration));
+  await page.locator('.form-grid input').nth(1).fill(String(clipEnd));
+  await page.getByRole('button', { name: 'Export selection' }).click();
+  const videoOutput = page.locator('.media-export-result a'); await videoOutput.waitFor({ timeout: 15000 });
+  const videoInfo = await videoOutput.evaluate(async link => { const blob=await (await fetch(link.href)).blob(); return {type:blob.type,size:blob.size}; });
+  if (!videoInfo.type.startsWith('video/webm') || !videoInfo.size) throw new Error(`Video trim failed: ${JSON.stringify(videoInfo)}`);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await openTool('audio-editor');
@@ -82,13 +112,15 @@ try {
   await page.locator('.audio-waveform').waitFor();
   if (await page.locator('.audio-track-list li').count() !== 2) throw new Error('Audio upload did not add both tracks');
   await page.getByRole('button', { name: 'Play' }).click(); await page.getByRole('button', { name: 'Pause' }).waitFor(); await page.getByRole('button', { name: 'Pause' }).click();
+  await page.locator('.audio-playback select').selectOption('2');
   await page.getByRole('button', { name: 'Trim selection' }).click();
   const trimLink = page.locator('.audio-export-result a[download="audio-trimmed.wav"]'); await trimLink.waitFor();
-  const trimDataSize = await trimLink.evaluate(async (link) => new DataView(await (await fetch(link.href)).arrayBuffer()).getUint32(40, true));
-  if (trimDataSize <= 0) throw new Error('Audio trim produced an empty WAV file');
+  const trimAudio = await trimLink.evaluate(async (link) => { const view = new DataView(await (await fetch(link.href)).arrayBuffer()); return { bytes: view.getUint32(40, true), sampleRate: view.getUint32(24, true), channels: view.getUint16(22, true), bits: view.getUint16(34, true) }; });
+  const trimSeconds = trimAudio.bytes / (trimAudio.sampleRate * trimAudio.channels * trimAudio.bits / 8);
+  if (trimAudio.bytes <= 0 || trimSeconds < .45 || trimSeconds > .55) throw new Error(`Audio speed export should be a 0.5 second 2x WAV clip, got ${trimSeconds}s (${JSON.stringify(trimAudio)})`);
   await page.getByRole('button', { name: 'Split selection in two' }).click(); await page.getByRole('link', { name: 'Download part 2' }).waitFor();
   await page.getByRole('button', { name: 'Merge files in order' }).click();
   await page.locator('.audio-export-result a[download="audio-merged.wav"]').waitFor();
   if (pageErrors.length) throw new Error(`Browser errors: ${pageErrors.join('; ')}`);
-  console.log(JSON.stringify({ menuSearchAndEscape: 'PASS', routesLoaded: linkedPaths.length, toolOperations: ['word counter', 'case conversion', 'duplicate lines', 'text compare', 'URL encode/decode', 'JSON format', 'Base64 encode/decode', 'UUID', 'timestamp', 'regex', 'SHA-256'], audio: ['multi-file upload', 'waveform', 'play/pause', 'trim WAV', 'split', 'merge'], mobile360NoOverflow: 'PASS', pageErrors }, null, 2));
+  console.log(JSON.stringify({ menuSearchAndEscape: 'PASS', routesLoaded: linkedPaths.length, toolOperations: ['word counter', 'case conversion', 'duplicate lines', 'text compare', 'URL encode/decode', 'JSON format', 'Base64 encode/decode', 'UUID', 'timestamp', 'regex', 'SHA-256', 'password', 'lorem ipsum'], imageStudio: imageInfo, videoTrim: videoInfo, audio: ['multi-file upload', 'waveform', 'play/pause', 'trim WAV', 'split', 'merge'], mobile360NoOverflow: 'PASS', pageErrors }, null, 2));
 } finally { await browser?.close(); server.kill(); }
