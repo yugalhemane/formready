@@ -13,12 +13,13 @@ function wavFixture(seconds, frequency = 440) {
   for (let i = 0; i < frames; i++) bytes.writeInt16LE(Math.round(Math.sin(2 * Math.PI * frequency * i / sampleRate) * 9000), 44 + i * 2);
   return bytes;
 }
+function wavSilenceFixture() { const bytes = wavFixture(2, 440), sampleRate = 8000; for (let frame = 4000; frame < 12000; frame++) bytes.writeInt16LE(0, 44 + frame * 2); return bytes; }
 
 try {
   let ready = false;
   for (let i = 0; i < 40; i++) { try { if ((await fetch(origin)).ok) { ready = true; break; } } catch {} await sleep(250); }
   if (!ready) throw new Error('Vite server did not start');
-  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -121,6 +122,17 @@ try {
   await page.getByRole('button', { name: 'Split selection in two' }).click(); await page.getByRole('link', { name: 'Download part 2' }).waitFor();
   await page.getByRole('button', { name: 'Merge files in order' }).click();
   await page.locator('.audio-export-result a[download="audio-merged.wav"]').waitFor();
+  await audioInput.setInputFiles({ name: 'tone-with-silence.wav', mimeType: 'audio/wav', buffer: wavSilenceFixture() });
+  await page.locator('.audio-track-list li').nth(2).locator('button').first().click();
+  await page.locator('.audio-playback select').selectOption('1');
+  await page.getByRole('button', { name: 'Remove silence' }).click();
+  const silenceLink = page.locator('.audio-export-result a[download="audio-silence-removed.wav"]'); await silenceLink.waitFor();
+  const compactedSeconds = await silenceLink.evaluate(async link => { const view = new DataView(await (await fetch(link.href)).arrayBuffer()); return view.getUint32(40, true) / (view.getUint32(24, true) * view.getUint16(22, true) * view.getUint16(34, true) / 8); });
+  if (compactedSeconds >= 1.6 || compactedSeconds < .6) throw new Error(`Silence remover returned an unexpected duration: ${compactedSeconds}s`);
+  await page.context().grantPermissions(['microphone'], { origin });
+  await page.getByRole('button', { name: 'Record voice' }).click(); await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.audio-track-list li').length >= 4, { timeout: 10000 });
   if (pageErrors.length) throw new Error(`Browser errors: ${pageErrors.join('; ')}`);
-  console.log(JSON.stringify({ menuSearchAndEscape: 'PASS', routesLoaded: linkedPaths.length, toolOperations: ['word counter', 'case conversion', 'duplicate lines', 'text compare', 'URL encode/decode', 'JSON format', 'Base64 encode/decode', 'UUID', 'timestamp', 'regex', 'SHA-256', 'password', 'lorem ipsum'], imageStudio: imageInfo, videoTrim: videoInfo, audio: ['multi-file upload', 'waveform', 'play/pause', 'trim WAV', 'split', 'merge'], mobile360NoOverflow: 'PASS', pageErrors }, null, 2));
+  console.log(JSON.stringify({ menuSearchAndEscape: 'PASS', routesLoaded: linkedPaths.length, toolOperations: ['word counter', 'case conversion', 'duplicate lines', 'text compare', 'URL encode/decode', 'JSON format', 'Base64 encode/decode', 'UUID', 'timestamp', 'regex', 'SHA-256', 'password', 'lorem ipsum'], imageStudio: imageInfo, videoTrim: videoInfo, audio: ['multi-file upload', 'waveform', 'play/pause', 'trim WAV at selected speed', 'split', 'merge', `remove silence (${compactedSeconds.toFixed(2)}s result)`, 'microphone capture and decode'], mobile360NoOverflow: 'PASS', pageErrors }, null, 2));
 } finally { await browser?.close(); server.kill(); }
