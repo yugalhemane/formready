@@ -11,8 +11,8 @@ export default function HomePage({ t }) {
   return <main className="home-page container">
     <AdSlot slot="home-top" label={t.ad} />
 
-    <section className="hero home-hero row g-4">
-      <div className="hero-copy col-lg-8">
+    <section className="hero home-hero">
+      <div className="hero-copy">
         <span className="eyebrow"><ShieldCheck size={16} />{t.neverLeaves}</span>
         <h1>{t.homeHeroTitle}</h1>
         <p>{t.homeIntro}</p>
@@ -22,7 +22,7 @@ export default function HomePage({ t }) {
         </div>
         <div className="hero-proof"><span><Check size={15} />{t.homeProofLocal}</span><span><Check size={15} />{t.homeProofPresets}</span></div>
       </div>
-      <aside className="hero-example col-lg-4" aria-label={t.homeExampleTitle}>
+      <aside className="hero-example" aria-label={t.homeExampleTitle}>
         <span className="example-label">{t.homeExampleTitle}</span>
         <div className="example-photo"><FileImage size={30} /></div>
         <strong>{t.homeExampleName}</strong>
