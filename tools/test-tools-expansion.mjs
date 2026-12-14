@@ -19,7 +19,7 @@ try {
   let ready = false;
   for (let i = 0; i < 40; i++) { try { if ((await fetch(origin)).ok) { ready = true; break; } } catch {} await sleep(250); }
   if (!ready) throw new Error('Vite server did not start');
-  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -40,6 +40,13 @@ try {
   if (await page.locator('.tool-mega-card').count() !== 1 || !(await page.locator('.tool-mega-card').innerText()).includes('JSON formatter')) throw new Error('Mega-menu search did not filter tools');
   await page.keyboard.press('Escape');
   if (await page.locator('#tools-mega-panel').getAttribute('aria-hidden') !== 'true') throw new Error('Escape did not close the mega menu');
+  await page.mouse.move(5, 300); await page.locator('.tool-mega-wrap').hover();
+  if (await page.locator('#tools-mega-panel').getAttribute('aria-hidden') !== 'false') throw new Error('Hover did not open the mega menu');
+  await page.locator('#tools-mega-panel').hover(); await page.waitForTimeout(350);
+  if (await page.locator('#tools-mega-panel').getAttribute('aria-hidden') !== 'false') throw new Error('Mega menu closed while the pointer was over its panel');
+  await page.evaluate(() => window.scrollTo(0, 300)); await page.waitForFunction(() => document.querySelector('#tools-mega-panel')?.getAttribute('aria-hidden') === 'true');
+  await page.locator('.tool-mega-trigger').click(); await page.locator('.tool-mega-browse-all').click();
+  if (new URL(page.url()).pathname !== '/tools') throw new Error('Browse all tools did not navigate to the directory page');
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(`${origin}/tools`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw new Error('Tools page overflows at 360px');
@@ -87,9 +94,10 @@ try {
   await page.goto(`${origin}/tools/video-trimmer`);
   const videoBytes = await page.evaluate(async () => {
     const canvas = document.createElement('canvas'); canvas.width=160; canvas.height=90; const ctx=canvas.getContext('2d');
-    const stream=canvas.captureStream(10), recorder=new MediaRecorder(stream,{mimeType:'video/webm'}), chunks=[];
+    const audio=new AudioContext(), oscillator=audio.createOscillator(), gain=audio.createGain(), destination=audio.createMediaStreamDestination(); gain.gain.value=.04; oscillator.connect(gain).connect(destination); oscillator.start(); await audio.resume();
+    const stream=canvas.captureStream(10); stream.addTrack(destination.stream.getAudioTracks()[0]); const recorder=new MediaRecorder(stream,{mimeType:'video/webm'}), chunks=[];
     recorder.ondataavailable=e=>e.data.size&&chunks.push(e.data); const done=new Promise(resolve=>recorder.onstop=resolve); recorder.start();
-    let frame=0; const draw=()=>{ctx.fillStyle=frame++%2?'#f59e0b':'#2563eb';ctx.fillRect(0,0,160,90); if(frame<20)setTimeout(draw,100);else setTimeout(()=>recorder.stop(),150)}; draw(); await done; stream.getTracks().forEach(track=>track.stop());
+    let frame=0; const draw=()=>{ctx.fillStyle=frame++%2?'#f59e0b':'#2563eb';ctx.fillRect(0,0,160,90); if(frame<20)setTimeout(draw,100);else setTimeout(()=>recorder.stop(),150)}; draw(); await done; stream.getTracks().forEach(track=>track.stop()); oscillator.stop(); await audio.close();
     const bytes=new Uint8Array(await new Blob(chunks,{type:'video/webm'}).arrayBuffer()); let binary=''; for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000)); return btoa(binary);
   });
   await page.locator('input[type="file"]').setInputFiles({name:'sample.webm',mimeType:'video/webm',buffer:Buffer.from(videoBytes,'base64')});
@@ -102,6 +110,14 @@ try {
   const videoOutput = page.locator('.media-export-result a'); await videoOutput.waitFor({ timeout: 15000 });
   const videoInfo = await videoOutput.evaluate(async link => { const blob=await (await fetch(link.href)).blob(); return {type:blob.type,size:blob.size}; });
   if (!videoInfo.type.startsWith('video/webm') || !videoInfo.size) throw new Error(`Video trim failed: ${JSON.stringify(videoInfo)}`);
+
+  await page.goto(`${origin}/tools/audio-extractor`);
+  await page.locator('input[type="file"]').setInputFiles({name:'source-with-audio.webm',mimeType:'video/webm',buffer:Buffer.from(videoBytes,'base64')});
+  await page.locator('video').waitFor(); await page.waitForFunction(()=>Number(document.querySelector('video')?.duration)>0);
+  await page.getByRole('button',{name:'Extract audio'}).click();
+  const extracted=page.locator('.media-export-result a'); await extracted.waitFor({timeout:15000});
+  const extractedInfo=await extracted.evaluate(async link=>{const blob=await(await fetch(link.href)).blob();return{type:blob.type,size:blob.size}});
+  if(!extractedInfo.type.startsWith('audio/')||!extractedInfo.size)throw new Error(`Audio extraction failed: ${JSON.stringify(extractedInfo)}`);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await openTool('audio-editor');
@@ -134,5 +150,5 @@ try {
   await page.getByRole('button', { name: 'Stop recording' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.audio-track-list li').length >= 4, { timeout: 10000 });
   if (pageErrors.length) throw new Error(`Browser errors: ${pageErrors.join('; ')}`);
-  console.log(JSON.stringify({ menuSearchAndEscape: 'PASS', routesLoaded: linkedPaths.length, toolOperations: ['word counter', 'case conversion', 'duplicate lines', 'text compare', 'URL encode/decode', 'JSON format', 'Base64 encode/decode', 'UUID', 'timestamp', 'regex', 'SHA-256', 'password', 'lorem ipsum'], imageStudio: imageInfo, videoTrim: videoInfo, audio: ['multi-file upload', 'waveform', 'play/pause', 'trim WAV at selected speed', 'split', 'merge', `remove silence (${compactedSeconds.toFixed(2)}s result)`, 'microphone capture and decode'], mobile360NoOverflow: 'PASS', pageErrors }, null, 2));
+  console.log(JSON.stringify({ menuSearchAndEscape: 'PASS', hoverCloseOnLeaveAndScroll: 'PASS', allToolsDirectoryLink: 'PASS', routesLoaded: linkedPaths.length, toolOperations: ['word counter', 'case conversion', 'duplicate lines', 'text compare', 'URL encode/decode', 'JSON format', 'Base64 encode/decode', 'UUID', 'timestamp', 'regex', 'SHA-256', 'password', 'lorem ipsum'], imageStudio: imageInfo, videoTrim: videoInfo, audioExtractor: extractedInfo, audio: ['multi-file upload', 'waveform', 'play/pause', 'trim WAV at selected speed', 'split', 'merge', `remove silence (${compactedSeconds.toFixed(2)}s result)`, 'microphone capture and decode'], mobile360NoOverflow: 'PASS', pageErrors }, null, 2));
 } finally { await browser?.close(); server.kill(); }

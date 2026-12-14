@@ -15,6 +15,7 @@ export const tools = [
   { id: 'application-image', category: 'image', title: 'Photo & signature resizer', description: 'Crop, resize, and check image dimensions and KB.', path: '/tool/custom', kind: 'existing', featured: true },
   { id: 'image-studio', category: 'image', title: 'Image studio', description: 'Resize, convert, compress, or add a text watermark to an image.', path: '/tools/image-studio', kind: 'image', featured: true },
   { id: 'audio-editor', category: 'audio', title: 'Audio editor', description: 'Preview a waveform, trim or split clips, combine tracks, and export WAV.', path: '/tools/audio-editor', kind: 'audio', featured: true },
+  { id: 'audio-extractor', category: 'audio', title: 'Extract audio from video', description: 'Save the audio track from a video file you own or are allowed to process.', path: '/tools/audio-extractor', kind: 'audio', featured: true },
   { id: 'video-trimmer', category: 'video', title: 'Video trimmer', description: 'Choose a start and end time, preview, and export a WebM clip.', path: '/tools/video-trimmer', kind: 'video', featured: true },
   { id: 'word-counter', category: 'text', title: 'Word counter', description: 'Count words, characters, paragraphs, and lines.', path: '/tools/word-counter', kind: 'text', featured: false },
   { id: 'case-converter', category: 'text', title: 'Case converter', description: 'Convert text to upper, lower, title, or sentence case.', path: '/tools/case-converter', kind: 'text', featured: false },
